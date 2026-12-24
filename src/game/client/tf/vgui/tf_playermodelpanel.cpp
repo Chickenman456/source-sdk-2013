@@ -11,6 +11,7 @@
 #include "tf_classdata.h"
 #include "tf_item_inventory.h"
 #include "vgui/IVGui.h"
+#include "vgui/IPanel.h"
 #include "game_item_schema.h"
 #include "econ_item_system.h"
 #include "animation.h"
@@ -160,7 +161,7 @@ CTFPlayerModelPanel::CTFPlayerModelPanel( vgui::Panel *pParent, const char *pNam
 //-----------------------------------------------------------------------------
 CTFPlayerModelPanel::~CTFPlayerModelPanel( void )
 {
-	StopAnimEventSounds();
+	StopPreviewSounds();
 
 	delete m_StatTrackModel.m_pStudioHdr;
 	m_StatTrackModel.m_pStudioHdr = NULL;
@@ -208,6 +209,20 @@ void CTFPlayerModelPanel::ApplySettings( KeyValues *inResourceData )
 
 	// always allow particle for this panel
 	m_bUseParticle = true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::OnTick()
+{
+	BaseClass::OnTick();
+
+	// The scene stops running while we're hidden, so stop its sounds too
+	if ( m_vecPreviewSounds.Count() && !vgui::ipanel()->IsFullyVisible( GetVPanel() ) )
+	{
+		StopPreviewSounds();
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -424,7 +439,7 @@ void CTFPlayerModelPanel::ClearScene( void )
 	m_strPropSequence.Clear();
 	m_flPropSequenceBeganAt = 0;
 	ResetAnimationEventState( &m_PropEventState );
-	StopAnimEventSounds();
+	StopPreviewSounds();
 	//memset( m_flexWeight, 0, sizeof( m_flexWeight ) );
 }
 
@@ -529,12 +544,7 @@ void CTFPlayerModelPanel::FireEvent( const char *pszEventName, const char *pszEv
 		{
 			C_RecipientFilter filter;
 			C_BaseEntity::EmitSound( filter, SOUND_FROM_UI_PANEL, pszEventOptions );
-
-			// Remember it so looping sounds can be stopped, like Taunt: The Jumping Jack's jackhammer
-			if ( m_vecAnimEventSounds.Find( pszEventOptions ) == m_vecAnimEventSounds.InvalidIndex() )
-			{
-				m_vecAnimEventSounds.AddToTail( pszEventOptions );
-			}
+			AddPreviewSound( pszEventOptions );
 		}
 		return;
 	}
@@ -2168,6 +2178,7 @@ void CTFPlayerModelPanel::StartEvent( float currenttime, CChoreoScene *scene, CC
 
 			C_RecipientFilter filter;
 			C_BaseEntity::EmitSound( filter, SOUND_FROM_UI_PANEL, es );
+			AddPreviewSound( es.m_pSoundName );
 		}
 		break;
 
@@ -2491,15 +2502,27 @@ void CTFPlayerModelPanel::UpdateAnimEventParticles( CStudioHdr *pStudioHdr, matr
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Stops sounds started by animation events
+// Purpose: Remember sounds the preview plays so looping ones can be stopped,
+//			like Taunt: The Jumping Jack's jackhammer and Taunt: The Dueling Banjo's music
 //-----------------------------------------------------------------------------
-void CTFPlayerModelPanel::StopAnimEventSounds( void )
+void CTFPlayerModelPanel::AddPreviewSound( const char *pszSoundName )
 {
-	FOR_EACH_VEC( m_vecAnimEventSounds, i )
+	if ( m_vecPreviewSounds.Find( pszSoundName ) == m_vecPreviewSounds.InvalidIndex() )
 	{
-		C_BaseEntity::StopSound( SOUND_FROM_UI_PANEL, m_vecAnimEventSounds[i].Get() );
+		m_vecPreviewSounds.AddToTail( pszSoundName );
 	}
-	m_vecAnimEventSounds.Purge();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Stops sounds started by the preview
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::StopPreviewSounds( void )
+{
+	FOR_EACH_VEC( m_vecPreviewSounds, i )
+	{
+		C_BaseEntity::StopSound( SOUND_FROM_UI_PANEL, m_vecPreviewSounds[i].Get() );
+	}
+	m_vecPreviewSounds.Purge();
 }
 
 //-----------------------------------------------------------------------------

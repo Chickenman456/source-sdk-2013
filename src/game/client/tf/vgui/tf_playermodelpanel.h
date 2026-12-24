@@ -27,6 +27,7 @@ public:
 	~CTFPlayerModelPanel( void );
 
 	void	ApplySettings( KeyValues *inResourceData );
+	virtual void OnTick() OVERRIDE;
 
 	void	SetToPlayerClass( int iClass, bool bForceRefresh = false, const char *pszPlayerModelOverride = NULL );
 	bool	HoldItemInSlot( int iSlot );
@@ -203,8 +204,9 @@ private:
 	};
 	CUtlVector< AnimEventParticle_t > m_vecAnimEventParticles;
 
-	void StopAnimEventSounds( void );
-	CUtlVector< CUtlString > m_vecAnimEventSounds;
+	void AddPreviewSound( const char *pszSoundName );
+	void StopPreviewSounds( void );
+	CUtlVector< CUtlString > m_vecPreviewSounds;
 
 	CUtlVector< CRefCountedModelIndex > m_vecDynamicAssetsLoaded;
 	CUtlVector< CEconItemView* > m_vecItemsLoaded;
