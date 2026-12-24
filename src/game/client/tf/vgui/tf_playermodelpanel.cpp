@@ -132,6 +132,8 @@ CTFPlayerModelPanel::CTFPlayerModelPanel( vgui::Panel *pParent, const char *pNam
 	m_pPropScene = NULL;
 	m_pszTauntProp = NULL;
 	m_bFiringTauntPropEvents = false;
+	m_flTauntAttackTime = 0.f;
+	m_bTauntAttackDone = false;
 	ClearScene();
 	memset( m_flexWeight, 0, sizeof( m_flexWeight ) );
 
@@ -439,6 +441,7 @@ void CTFPlayerModelPanel::ClearScene( void )
 	m_strPropSequence.Clear();
 	m_flPropSequenceBeganAt = 0;
 	ResetAnimationEventState( &m_PropEventState );
+	m_bTauntAttackDone = false;
 	StopPreviewSounds();
 	//memset( m_flexWeight, 0, sizeof( m_flexWeight ) );
 }
@@ -606,6 +609,7 @@ void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
 
 	ClearScene();
 	ClearAnimEventParticles();
+	m_strTauntAttack.Clear();
 
 	//purge weapon attachments
 	m_AttachedModels.Purge();
@@ -784,6 +788,17 @@ void CTFPlayerModelPanel::SwitchHeldItemTo( CEconItemView *pItem )
 			{
 				int iForceWeaponSlot = StringFieldToInt( pszTauntForceWeaponSlotName, GetItemSchema()->GetWeaponTypeSubstrings() );
 				EquipRequiredWeaponSlot( iForceWeaponSlot );
+			}
+
+			static CSchemaAttributeDefHandle pAttrDef_TauntAttackName( "taunt attack name" );
+			const char *pszTauntAttackName = NULL;
+			if ( FindAttribute_UnsafeBitwiseCast<CAttribute_String>( pItem, pAttrDef_TauntAttackName, &pszTauntAttackName ) )
+			{
+				m_strTauntAttack = pszTauntAttackName;
+
+				static CSchemaAttributeDefHandle pAttrDef_TauntAttackTime( "taunt attack time" );
+				m_flTauntAttackTime = 0.f;
+				FindAttribute_UnsafeBitwiseCast<attrib_value_t>( pItem, pAttrDef_TauntAttackTime, &m_flTauntAttackTime );
 			}
 		}
 		else
@@ -2502,6 +2517,38 @@ void CTFPlayerModelPanel::UpdateAnimEventParticles( CStudioHdr *pStudioHdr, matr
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Plays the effects of a taunt attack, which the server does in game
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::DoTauntAttack( void )
+{
+	const char *pszParticle = NULL;
+	const char *pszSound = NULL;
+	if ( m_strTauntAttack == "TAUNTATK_ALLCLASS_GUITAR_RIFF" )
+	{
+		pszParticle = "bl_killtaunt start_at_origin";
+		pszSound = "Taunt.GuitarRiff";
+	}
+	else if ( m_strTauntAttack == "TAUNTATK_MEDIC_HEROIC_TAUNT" )
+	{
+		pszParticle = "god_rays follow_origin";
+		pszSound = "Taunt.MedicHeroic";
+	}
+	else
+	{
+		return;
+	}
+
+	CreateAnimEventParticle( pszParticle, GetRootStudioHdr(), false );
+
+	if ( !m_bDisableSpeakEvent )
+	{
+		C_RecipientFilter filter;
+		C_BaseEntity::EmitSound( filter, SOUND_FROM_UI_PANEL, pszSound );
+		AddPreviewSound( pszSound );
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Remember sounds the preview plays so looping ones can be stopped,
 //			like Taunt: The Jumping Jack's jackhammer and Taunt: The Dueling Banjo's music
 //-----------------------------------------------------------------------------
@@ -2701,6 +2748,12 @@ void CTFPlayerModelPanel::SetupFlexWeights( void )
 	{
 		m_pPropScene->Think( m_flPropSceneTime );
 		UpdateTauntPropSequence();
+	}
+
+	if ( m_pScene && !m_bTauntAttackDone && !m_strTauntAttack.IsEmpty() && m_flSceneTime >= m_flTauntAttackTime )
+	{
+		m_bTauntAttackDone = true;
+		DoTauntAttack();
 	}
 
 	ProcessVisemes( m_PhonemeClasses );

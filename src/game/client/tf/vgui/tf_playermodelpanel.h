@@ -204,6 +204,12 @@ private:
 	};
 	CUtlVector< AnimEventParticle_t > m_vecAnimEventParticles;
 
+	// Taunt attacks are run by the server in game, like Taunt: Shred Alert's rainbow
+	void DoTauntAttack( void );
+	CUtlString		m_strTauntAttack;
+	float			m_flTauntAttackTime;
+	bool			m_bTauntAttackDone;
+
 	void AddPreviewSound( const char *pszSoundName );
 	void StopPreviewSounds( void );
 	CUtlVector< CUtlString > m_vecPreviewSounds;
