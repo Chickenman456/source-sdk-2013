@@ -2511,7 +2511,8 @@ void CTFPlayerModelPanel::UpdateAnimEventParticles( CStudioHdr *pStudioHdr, matr
 		{
 			vecAttachments.AddToTail( particle.m_iAttachment );
 		}
-		particle.m_pData->UpdateControlPoints( pStudioHdr, pWorldMatrix, vecAttachments );
+		// Without an attachment, use the model's origin and facing like the game does, not the first bone
+		particle.m_pData->UpdateControlPoints( pStudioHdr, particle.m_iAttachment >= 0 ? pWorldMatrix : &m_RootMDL.m_MDLToWorld, vecAttachments );
 		particle.m_bPlaced = true;
 	}
 }
