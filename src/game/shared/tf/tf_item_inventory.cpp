@@ -50,6 +50,73 @@ using namespace GCSDK;
 
 #define LOCAL_LOADOUT_FILE		"cfg/local_loadout.txt"
 
+static CEconItem *CreateFakeBackpackItem( const CEconItemDefinition *pDef, uint32 unAccountID )
+{
+	CEconItem *pItem = new CEconItem();
+	pItem->SetItemID( FAKE_BACKPACK_ITEM_ID_BASE + pDef->GetDefinitionIndex() );
+	pItem->SetOriginalID( pItem->GetItemID() );
+	pItem->SetAccountID( unAccountID );
+	pItem->SetDefinitionIndex( pDef->GetDefinitionIndex() );
+	pItem->SetItemLevel( pDef->GetMinLevel() );
+	pItem->SetQuality( pDef->GetQuality() == k_unItemQuality_Any ? AE_UNIQUE : pDef->GetQuality() );
+	pItem->SetQuantity( 1 );
+	pItem->SetOrigin( kEconItemOrigin_Purchased );
+	pItem->SetInventoryToken( kBackendPosition_NewFormat );
+	return pItem;
+}
+
+#ifdef CLIENT_DLL
+ConVar tf_fake_backpack( "tf_fake_backpack", "0", FCVAR_ARCHIVE, "Adds one of every cosmetic and taunt to the local backpack for testing. Takes effect the next time the inventory loads. These items are never sent to a server." );
+
+static void AddFakeBackpackItems( CGCClientSharedObjectCache *pSOCache, uint32 unAccountID )
+{
+	CSharedObjectTypeCache *pTypeCache = pSOCache->CreateTypeCache( CEconItem::k_nTypeID );
+	if ( !pTypeCache )
+		return;
+
+	int iPosition = 0;
+	for ( uint32 i = 0; i < pTypeCache->GetCount(); ++i )
+	{
+		CEconItem *pItem = (CEconItem *)pTypeCache->GetObject( i );
+		if ( IsFakeBackpackItemID( pItem->GetItemID() ) )
+			return;
+
+		if ( !IsUnacknowledged( pItem->GetInventoryToken() ) )
+		{
+			iPosition = MAX( iPosition, ExtractBackpackPositionFromBackend( pItem->GetInventoryToken() ) );
+		}
+	}
+
+	const CEconItemSchema::SortedItemDefinitionMap_t &mapItemDefs = GetItemSchema()->GetSortedItemDefinitionMap();
+	FOR_EACH_MAP( mapItemDefs, i )
+	{
+		const CTFItemDefinition *pDef = dynamic_cast<const CTFItemDefinition *>( mapItemDefs[i] );
+		if ( !pDef || pDef->IsHidden() || pDef->IsBaseItem() || pDef->IsTool() )
+			continue;
+
+		if ( !pDef->CanBePlacedInSlot( LOADOUT_POSITION_HEAD ) && !pDef->CanBePlacedInSlot( LOADOUT_POSITION_MISC ) && !pDef->CanBePlacedInSlot( LOADOUT_POSITION_TAUNT ) )
+			continue;
+
+		// Skip tournament and community medals, there are thousands of them
+		const char *pszType = pDef->GetItemTypeName();
+		if ( pszType && ( !V_stricmp( pszType, "#TF_Wearable_TournamentMedal" ) || !V_stricmp( pszType, "#TF_Wearable_CommunityMedal" ) ) )
+			continue;
+
+		bool bUsable = false;
+		for ( int iClass = TF_FIRST_NORMAL_CLASS; iClass < TF_LAST_NORMAL_CLASS && !bUsable; ++iClass )
+		{
+			bUsable = pDef->CanBeUsedByClass( iClass );
+		}
+		if ( !bUsable )
+			continue;
+
+		CEconItem *pItem = CreateFakeBackpackItem( pDef, unAccountID );
+		pItem->SetInventoryToken( kBackendPosition_NewFormat | ++iPosition );
+		pTypeCache->AddObject( pItem );
+	}
+}
+#endif
+
 #ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
 CEconNotification_HasNewItems::CEconNotification_HasNewItems() : CEconNotification()
@@ -1085,6 +1152,25 @@ void CTFPlayerInventory::UnequipLocal(uint64 ulItemID)
 	}
 }
 
+#ifdef GAME_DLL
+//-----------------------------------------------------------------------------
+// Purpose: The server doesn't have the client's tf_fake_backpack items, so make the ones it has equipped
+//-----------------------------------------------------------------------------
+void CTFPlayerInventory::AddFakeBackpackItem( itemid_t ulItemID )
+{
+	if ( !m_pSOCache || !IsFakeBackpackItemID( ulItemID ) || GetInventoryItemByItemID( ulItemID ) )
+		return;
+
+	const CEconItemDefinition *pDef = GetItemSchema()->GetItemDefinition( (int)( ulItemID - FAKE_BACKPACK_ITEM_ID_BASE ) );
+	if ( !pDef )
+		return;
+
+	CEconItem *pItem = CreateFakeBackpackItem( pDef, m_OwnerID.GetAccountID() );
+	m_pSOCache->AddObject( pItem );
+	AddEconItem( pItem, false, false, false );
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -1173,6 +1259,9 @@ void CTFPlayerInventory::ValidateInventoryPositions( void )
 			}
 			continue;
 		}
+
+		if ( IsFakeBackpackItemID( pEconItemView->GetItemID() ) )
+			continue;
 
 		bool bInvalidSlot = false;
 		if ( !IsNewPositionFormat(iPosition) )
@@ -1783,6 +1872,17 @@ void CTFPlayerInventory::PostSOUpdate( const CSteamID & steamIDOwner, GCSDK::ESO
 //-----------------------------------------------------------------------------
 void CTFPlayerInventory::SOCacheSubscribed( const CSteamID & steamIDOwner, GCSDK::ESOCacheEvent eEvent )
 {
+#ifdef CLIENT_DLL
+	if ( tf_fake_backpack.GetBool() && steamapicontext && steamapicontext->SteamUser() && steamIDOwner == steamapicontext->SteamUser()->GetSteamID() )
+	{
+		CGCClientSharedObjectCache *pSOCache = GCClientSystem()->GetSOCache( steamIDOwner );
+		if ( pSOCache )
+		{
+			AddFakeBackpackItems( pSOCache, steamIDOwner.GetAccountID() );
+		}
+	}
+#endif
+
 	BaseClass::SOCacheSubscribed( steamIDOwner, eEvent );
 
 	UpdateRealTFLoadoutItems();

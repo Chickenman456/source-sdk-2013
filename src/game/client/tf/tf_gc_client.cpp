@@ -818,7 +818,7 @@ void CTFGCClientSystem::SDK_SelectItemsToSendToServer( CMsgAuthorizeServerItemRe
 	for ( uint32 i = 0; i < pItemCache->GetCount(); ++i )
 	{
 		CEconItem* pItem = ( CEconItem* )pItemCache->GetObject( i );
-		if ( !pItem->IsEquipped() )
+		if ( !pItem->IsEquipped() || IsFakeBackpackItemID( pItem->GetID() ) )
 			continue;
 
 		pMsg->add_item_id( pItem->GetID() );
@@ -854,7 +854,7 @@ void CTFGCClientSystem::SDK_AddServerInventoryInfo( KeyValues* pKV, CGCClientSha
 				continue;
 
 			// todo: investigate why we get zeroes here...?
-			if (pItemView->GetID() == INVALID_ITEM_ID || pItemView->GetID() == 0)
+			if (pItemView->GetID() == INVALID_ITEM_ID || pItemView->GetID() == 0 || IsFakeBackpackItemID(pItemView->GetID()))
 				continue;
 
 			char szSlot[256];

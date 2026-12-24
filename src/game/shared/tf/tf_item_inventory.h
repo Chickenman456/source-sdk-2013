@@ -21,6 +21,14 @@
 
 #define LOADOUT_SLOT_USE_BASE_ITEM		0
 
+// Items added locally by tf_fake_backpack use IDs in this range.
+#define FAKE_BACKPACK_ITEM_ID_BASE		0xFAC0000000000000ull
+
+inline bool IsFakeBackpackItemID( itemid_t ulItemID )
+{
+	return ( ulItemID & 0xFFFF000000000000ull ) == FAKE_BACKPACK_ITEM_ID_BASE;
+}
+
 namespace vgui
 {
 	class Panel;
@@ -81,6 +89,9 @@ public:
 #endif
 	void				EquipLocal(uint64 ulItemID, equipped_class_t unClass, equipped_slot_t unSlot);
 	void				UnequipLocal(uint64 ulItemID);
+#ifdef GAME_DLL
+	void				AddFakeBackpackItem( itemid_t ulItemID );
+#endif
 
 	void				OnHasNewQuest();
 

@@ -4385,6 +4385,8 @@ void CTFGCServerSystem::SDK_ApplyLocalLoadout(CGCClientSharedObjectCache* pCache
 			if (uItemId == INVALID_ITEM_ID || uItemId == 0)
 				continue;
 
+			pTFInventory->AddFakeBackpackItem(uItemId);
+
 			CEconItem soIndex;
 			soIndex.SetItemID(uItemId);
 
