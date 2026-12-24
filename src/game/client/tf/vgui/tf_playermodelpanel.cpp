@@ -28,6 +28,7 @@
 #include "bone_setup.h"
 #include "weapon_parse.h"
 #include "particle_parse.h"
+#include "cl_animevent.h"
 #include "halloween/tf_weapon_spellbook.h"
 #include "matsys_controls/matsyscontrols.h"
 
@@ -159,6 +160,8 @@ CTFPlayerModelPanel::CTFPlayerModelPanel( vgui::Panel *pParent, const char *pNam
 //-----------------------------------------------------------------------------
 CTFPlayerModelPanel::~CTFPlayerModelPanel( void )
 {
+	StopAnimEventSounds();
+
 	delete m_StatTrackModel.m_pStudioHdr;
 	m_StatTrackModel.m_pStudioHdr = NULL;
 
@@ -421,6 +424,7 @@ void CTFPlayerModelPanel::ClearScene( void )
 	m_strPropSequence.Clear();
 	m_flPropSequenceBeganAt = 0;
 	ResetAnimationEventState( &m_PropEventState );
+	StopAnimEventSounds();
 	//memset( m_flexWeight, 0, sizeof( m_flexWeight ) );
 }
 
@@ -518,6 +522,22 @@ void CTFPlayerModelPanel::PlayVCD( const char *pszVCD, const char *pszWeaponEnti
 void CTFPlayerModelPanel::FireEvent( const char *pszEventName, const char *pszEventOptions )
 {
 	//Plat_DebugString( CFmtStr( "********* ANIM EVENT: %s\n", pszEventName ) );
+
+	if ( V_strcmp( pszEventName, "AE_CL_PLAYSOUND" ) == 0 || V_atoi( pszEventName ) == CL_EVENT_SOUND )
+	{
+		if ( !m_bDisableSpeakEvent )
+		{
+			C_RecipientFilter filter;
+			C_BaseEntity::EmitSound( filter, SOUND_FROM_UI_PANEL, pszEventOptions );
+
+			// Remember it so looping sounds can be stopped, like Taunt: The Jumping Jack's jackhammer
+			if ( m_vecAnimEventSounds.Find( pszEventOptions ) == m_vecAnimEventSounds.InvalidIndex() )
+			{
+				m_vecAnimEventSounds.AddToTail( pszEventOptions );
+			}
+		}
+		return;
+	}
 
 	if ( m_bFiringTauntPropEvents )
 	{
@@ -2091,10 +2111,6 @@ void CTFPlayerModelPanel::StartEvent( float currenttime, CChoreoScene *scene, CC
 	if ( !event || !event->GetActive() )
 		return;
 
-	CChoreoActor *actor = event->GetActor();
-	if ( actor && !actor->GetActive() )
-		return;
-
 	CChoreoChannel *channel = event->GetChannel();
 	if ( channel && !channel->GetActive() )
 		return;
@@ -2187,10 +2203,6 @@ void CTFPlayerModelPanel::EndEvent( float currenttime, CChoreoScene *scene, CCho
 	if ( !event || !event->GetActive() || scene == m_pPropScene )
 		return;
 
-	CChoreoActor *actor = event->GetActor();
-	if ( actor && !actor->GetActive() )
-		return;
-
 	CChoreoChannel *channel = event->GetChannel();
 	if ( channel && !channel->GetActive() )
 		return;
@@ -2227,10 +2239,6 @@ void CTFPlayerModelPanel::EndEvent( float currenttime, CChoreoScene *scene, CCho
 void CTFPlayerModelPanel::ProcessEvent( float currenttime, CChoreoScene *scene, CChoreoEvent *event )
 {
 	if ( !event || !event->GetActive() || scene == m_pPropScene )
-		return;
-
-	CChoreoActor *actor = event->GetActor();
-	if ( actor && !actor->GetActive() )
 		return;
 
 	CChoreoChannel *channel = event->GetChannel();
@@ -2480,6 +2488,18 @@ void CTFPlayerModelPanel::UpdateAnimEventParticles( CStudioHdr *pStudioHdr, matr
 		particle.m_pData->UpdateControlPoints( pStudioHdr, pWorldMatrix, vecAttachments );
 		particle.m_bPlaced = true;
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Stops sounds started by animation events
+//-----------------------------------------------------------------------------
+void CTFPlayerModelPanel::StopAnimEventSounds( void )
+{
+	FOR_EACH_VEC( m_vecAnimEventSounds, i )
+	{
+		C_BaseEntity::StopSound( SOUND_FROM_UI_PANEL, m_vecAnimEventSounds[i].Get() );
+	}
+	m_vecAnimEventSounds.Purge();
 }
 
 //-----------------------------------------------------------------------------

@@ -203,6 +203,9 @@ private:
 	};
 	CUtlVector< AnimEventParticle_t > m_vecAnimEventParticles;
 
+	void StopAnimEventSounds( void );
+	CUtlVector< CUtlString > m_vecAnimEventSounds;
+
 	CUtlVector< CRefCountedModelIndex > m_vecDynamicAssetsLoaded;
 	CUtlVector< CEconItemView* > m_vecItemsLoaded;
 
