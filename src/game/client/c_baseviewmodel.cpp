@@ -331,6 +331,13 @@ int C_BaseViewModel::DrawModel( int flags )
 		pTFWeapon->m_viewmodelStatTrakAddon->DrawModel( flags );
 		pTFWeapon->m_viewmodelStatTrakAddon->AddEffects( EF_NODRAW );
 	}
+
+	if ( ( flags & STUDIO_RENDER ) && pTFWeapon && pTFWeapon->m_viewmodelCharm )
+	{
+		pTFWeapon->m_viewmodelCharm->RemoveEffects( EF_NODRAW );
+		pTFWeapon->m_viewmodelCharm->DrawModel( flags );
+		pTFWeapon->m_viewmodelCharm->AddEffects( EF_NODRAW );
+	}
 #endif
 
 	int ret;

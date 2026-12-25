@@ -1079,6 +1079,10 @@ struct perteamvisuals_t
 		m_iWorldModelBodyGroupOverride = -1;
 		m_iWorldModelBodyGroupStateOverride = -1;
 
+		bHasCharmPlacement = false;
+		vecCharmOrigin.Init();
+		angCharmAngles.Init();
+		pszCharmBone = NULL;
 #endif // defined(CLIENT_DLL) || defined(GAME_DLL)
 	}
 
@@ -1111,6 +1115,12 @@ struct perteamvisuals_t
 	int m_iViewModelBodyGroupStateOverride;
 	int m_iWorldModelBodyGroupOverride;
 	int m_iWorldModelBodyGroupStateOverride;
+
+	// Where a weapon charm hangs, from the root bone or the named bone
+	bool		bHasCharmPlacement;
+	Vector		vecCharmOrigin;
+	QAngle		angCharmAngles;
+	const char *pszCharmBone;
 #endif // defined(CLIENT_DLL) || defined(GAME_DLL)
 
 	// The GC does care about styles.
@@ -1143,7 +1153,8 @@ enum item_capabilities_t
 	ITEM_CAP_HAS_SLOTS				= 1 << 20,
 	ITEM_CAP_DUCK_UPGRADABLE		= 1 << 21,
 	ITEM_CAP_CAN_UNUSUALIFY			= 1 << 22,
-	NUM_ITEM_CAPS					= 23,
+	ITEM_CAP_CAN_ATTACH_CHARM		= 1 << 23,
+	NUM_ITEM_CAPS					= 24,
 };
 
 enum { ITEM_CAP_DEFAULT		 = ITEM_CAP_CAN_CRAFT_MARK | ITEM_CAP_CAN_BE_RESTORED | ITEM_CAP_CAN_USE_STRANGE_PARTS | ITEM_CAP_CAN_CARD_UPGRADE | ITEM_CAP_CAN_STRANGIFY | ITEM_CAP_CAN_KILLSTREAKIFY | ITEM_CAP_CAN_CONSUME | ITEM_CAP_CAN_GIFT_WRAP };	// what are the default capabilities on an item?
@@ -1397,6 +1408,7 @@ public:
 
 	int						GetNumAttachedModelsFestivized( int iTeam ) const;
 	attachedmodel_t			*GetAttachedModelDataFestivized( int iTeam, int iIdx ) const;
+	bool					GetCharmPlacement( int iTeam, Vector &vecOrigin, QAngle &angAngles, const char **ppszBone ) const;
 
 	// Attached particle systems
 	int						GetNumAttachedParticles( int iTeam ) const;
@@ -1785,6 +1797,23 @@ inline int CEconItemDefinition::GetNumAttachedModelsFestivized( int iTeam ) cons
 	return pVisuals->m_AttachedModelsFestive.Count();
 #else
 	return 0;
+#endif
+}
+//-----------------------------------------------------------------------------
+inline bool CEconItemDefinition::GetCharmPlacement( int iTeam, Vector &vecOrigin, QAngle &angAngles, const char **ppszBone ) const
+{
+#ifndef CSTRIKE_DLL
+	iTeam = GetBestVisualTeamData( iTeam );
+	perteamvisuals_t *pVisuals = GetPerTeamVisual( iTeam );
+	if ( iTeam < 0 || iTeam >= TEAM_VISUAL_SECTIONS || !pVisuals || !pVisuals->bHasCharmPlacement )
+		return false;
+
+	vecOrigin = pVisuals->vecCharmOrigin;
+	angAngles = pVisuals->angCharmAngles;
+	*ppszBone = pVisuals->pszCharmBone;
+	return true;
+#else
+	return false;
 #endif
 }
 //-----------------------------------------------------------------------------

@@ -159,6 +159,7 @@ const char *g_Capabilities[] =
 	"has_slots",				// ITEM_CAP_HAS_SLOTS
 	"duck_upgradable",			// ITEM_CAP_DUCK_UPGRADABLE
 	"can_unusualify",			// ITEM_CAP_CAN_UNUSUALIFY
+	"can_attach_charm",			// ITEM_CAP_CAN_ATTACH_CHARM
 };
 COMPILE_TIME_ASSERT( ARRAYSIZE(g_Capabilities) == NUM_ITEM_CAPS );
 
@@ -2513,6 +2514,13 @@ void CEconItemDefinition::BInitVisualBlockFromKV( KeyValues *pKVItem, CUtlVector
 						pVisData->m_AttachedModelsFestive[iAtt].m_pszModelName = pKVAttachedModelData->GetString( "model", NULL );
 					}
 				}
+				else if ( !Q_stricmp( pszEntry, "charm" ) )
+				{
+					pVisData->bHasCharmPlacement = true;
+					pVisData->pszCharmBone = pKVEntry->GetString( "bone", NULL );
+					sscanf( pKVEntry->GetString( "origin", "0 0 0" ), "%f %f %f", &pVisData->vecCharmOrigin.x, &pVisData->vecCharmOrigin.y, &pVisData->vecCharmOrigin.z );
+					sscanf( pKVEntry->GetString( "angles", "0 0 0" ), "%f %f %f", &pVisData->angCharmAngles.x, &pVisData->angCharmAngles.y, &pVisData->angCharmAngles.z );
+				}
 				else if ( !Q_stricmp( pszEntry, "attached_particlesystems" ) )
 				{
 					FOR_EACH_SUBKEY( pKVEntry, pKVAttachedParticleSystemData )
@@ -4086,6 +4094,11 @@ IEconTool *CEconItemSchema::CreateEconToolImpl( const char *pszToolType, const c
 		if ( !V_stricmp( pszToolType, "paintkit_weapon_festivizer" ) )
 		{
 			return new CEconTool_Festivizer( pszToolType, pszUseString, unCapabilities, pUsageKV );
+		}
+
+		if ( !V_stricmp( pszToolType, "weapon_charm" ) )
+		{
+			return new CEconTool_WeaponCharm( pszToolType, pszUseString, unCapabilities );
 		}
 
 		if ( !V_stricmp( pszToolType, "unusualifier" ) )

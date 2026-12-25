@@ -27,6 +27,7 @@
 #include "c_tf_player.h"
 #include "tier2/renderutils.h"
 #include "bone_setup.h"
+#include "particles/particles.h"
 #include "weapon_parse.h"
 #include "particle_parse.h"
 #include "cl_animevent.h"
@@ -1607,6 +1608,25 @@ void CTFPlayerModelPanel::RenderingRootModel( IMatRenderContext *pRenderContext,
 	// Taunt Effects
 	UpdateTauntEffects( pRenderContext, pStudioHdr, mdlHandle, pWorldMatrix );
 
+	// Spy's cigarette smoke, which C_TFPlayer::ClientThink does in game
+	int iSmokeAttachment = Studio_FindAttachment( pStudioHdr, "cig_smoke" );
+	if ( m_iCurrentClassIndex == TF_CLASS_SPY && iSmokeAttachment >= 0 )
+	{
+		if ( !m_aParticleSystems[ SYSTEM_CIGARETTE ] )
+		{
+			g_pParticleSystemMgr->PrecacheParticleSystem( "cig_smoke" );
+			m_aParticleSystems[ SYSTEM_CIGARETTE ] = CreateParticleData( "cig_smoke" );
+		}
+
+		CUtlVector< int > vecAttachments;
+		vecAttachments.AddToTail( iSmokeAttachment );
+		m_aParticleSystems[ SYSTEM_CIGARETTE ]->UpdateControlPoints( pStudioHdr, pWorldMatrix, vecAttachments );
+	}
+	else
+	{
+		SafeDeleteParticleData( &m_aParticleSystems[ SYSTEM_CIGARETTE ] );
+	}
+
 	UpdateAnimEventParticles( pStudioHdr, pWorldMatrix, false );
 }
 
@@ -1832,6 +1852,20 @@ bool CTFPlayerModelPanel::UpdateCosmeticParticles(
 		pParticleSystem = GetItemSchema()->GetAttributeControlledParticleSystem( value_as_float );
 	}
 
+	// Effects that every copy of the item has, like the Cheater's Lament halo
+	static CSchemaAttributeDefHandle pAttrDef_AttachParticleEffectStatic( "attach particle effect static" );
+	if ( !pParticleSystem && pEconItem->FindAttribute( pAttrDef_AttachParticleEffectStatic, &iValue ) )
+	{
+		const float& value_as_float = (float&)iValue;
+		pParticleSystem = GetItemSchema()->GetAttributeControlledParticleSystem( value_as_float );
+	}
+
+	// Effects from the item's visuals, like the Spy-cicle's
+	if ( !pParticleSystem && pEconItem->GetStaticData()->GetNumAttachedParticles( GetTeam() ) > 0 )
+	{
+		pParticleSystem = pEconItem->GetStaticData()->GetAttachedParticleData( GetTeam(), 0 );
+	}
+
 	if ( !pParticleSystem )
 	{
 		// do community_sparkle effect if this is a community item?
@@ -1915,6 +1949,7 @@ bool CTFPlayerModelPanel::UpdateCosmeticParticles(
 		// Check if its a new particle system
 		if ( V_strcmp( m_aParticleSystems[ iSystem ]->m_pParticleSystem->GetName(), pszSystemName ) )
 		{
+			g_pParticleSystemMgr->PrecacheParticleSystem( pszSystemName );
 			SafeDeleteParticleData( &m_aParticleSystems[ iSystem ] );
 			m_aParticleSystems[ iSystem ] = CreateParticleData( pszSystemName );
 		}
@@ -1922,6 +1957,7 @@ bool CTFPlayerModelPanel::UpdateCosmeticParticles(
 	else
 	{
 		// create
+		g_pParticleSystemMgr->PrecacheParticleSystem( pszSystemName );
 		m_aParticleSystems[ iSystem ] = CreateParticleData( pszSystemName );
 	}
 

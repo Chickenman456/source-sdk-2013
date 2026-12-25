@@ -35,6 +35,7 @@
 #if defined( CLIENT_DLL )
 #define CTFWeaponBase C_TFWeaponBase
 #define CTFWeaponAttachmentModel C_TFWeaponAttachmentModel
+#define CTFWeaponCharmModel C_TFWeaponCharmModel
 #define CTFWeaponBaseGrenadeProj C_TFWeaponBaseGrenadeProj
 #include "tf_fx_muzzleflash.h"
 #include "GameEventListener.h"
@@ -50,6 +51,7 @@ class CTFPlayer;
 class CBaseObject;
 class CTFWeaponBaseGrenadeProj;
 class CTFWeaponAttachmentModel;
+class CTFWeaponCharmModel;
 
 // Given an ammo type (like from a weapon's GetPrimaryAmmoType()), this compares it
 // against the ammo name you specify.
@@ -646,6 +648,12 @@ class CTFWeaponBase : public CBaseCombatWeapon, public IHasOwner, public IHasGen
 	CHandle< CTFWeaponAttachmentModel > m_viewmodelStatTrakAddon;
 	CHandle< CTFWeaponAttachmentModel > m_worldmodelStatTrakAddon;
 
+	void					UpdateCharmModels( void );
+	void					RemoveCharmModels( void );
+
+	CHandle< CTFWeaponCharmModel > m_viewmodelCharm;
+	CHandle< CTFWeaponCharmModel > m_worldmodelCharm;
+
 	virtual const Vector&	GetViewmodelOffset() OVERRIDE;
 #endif
 
@@ -831,6 +839,28 @@ private:
 
 	bool m_bIsViewModelAttachment;
 	CHandle< CTFWeaponBase > m_hWeaponAssociatedWith;
+};
+
+//-----------------------------------------------------------------------------
+// CTFWeaponCharmModel
+// Placed at an offset from the weapon's root bone instead of being bone merged
+//-----------------------------------------------------------------------------
+class CTFWeaponCharmModel : public CTFWeaponAttachmentModel
+{
+	DECLARE_CLASS( CTFWeaponCharmModel, CTFWeaponAttachmentModel );
+public:
+	void				InitCharm( C_BaseAnimating *pFollow, CTFWeaponBase *pAssociatedWeapon, bool bIsViewModel, const Vector &vecOrigin, const QAngle &angAngles, const char *pszBone );
+
+	virtual const Vector&	GetRenderOrigin( void ) OVERRIDE;
+	virtual void		BuildTransformations( CStudioHdr *pStudioHdr, Vector *pos, Quaternion q[], const matrix3x4_t& cameraTransform, int boneMask, CBoneBitList &boneComputed ) OVERRIDE;
+
+private:
+	bool				GetCharmTransform( matrix3x4_t &matCharm );
+
+	CHandle< C_BaseAnimating > m_hFollow;
+	int					m_iFollowBone;
+	matrix3x4_t			m_matOffset;
+	Vector				m_vecCharmOrigin;
 };
 #endif // CLIENT_DLL
 

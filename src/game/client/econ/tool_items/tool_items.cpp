@@ -733,6 +733,12 @@ void CEconTool_Festivizer::OnClientApplyTool( CEconItemView *pTool, CEconItemVie
 	MakeModalAndBringToFront( pDialog );
 }
 //-----------------------------------------------------------------------------
+void CEconTool_WeaponCharm::OnClientApplyTool( CEconItemView *pTool, CEconItemView *pSubject, vgui::Panel *pParent ) const
+{
+	CConfirmApplyStrangifierDialog *pDialog = vgui::SETUP_PANEL( new CConfirmApplyStrangifierDialog( pParent, pTool, pSubject, "ToolWeaponCharmConfirm", "attached_charm", "#ToolWeaponCharmInProgress" ) );
+	MakeModalAndBringToFront( pDialog );
+}
+//-----------------------------------------------------------------------------
 void CEconTool_Unusualifier::OnClientApplyTool( CEconItemView *pTool, CEconItemView *pSubject, vgui::Panel *pParent ) const
 {
 	CConfirmApplyStrangifierDialog *pDialog = vgui::SETUP_PANEL( new CConfirmApplyStrangifierDialog( pParent, pTool, pSubject, "ToolUnusualifierConfirm", "unusualified_item", "#ToolUnusualifierInProgress" ) );

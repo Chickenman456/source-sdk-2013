@@ -68,6 +68,34 @@ static CEconItem *CreateFakeBackpackItem( const CEconItemDefinition *pDef, uint3
 #ifdef CLIENT_DLL
 ConVar tf_fake_backpack( "tf_fake_backpack", "0", FCVAR_ARCHIVE, "Adds one of every cosmetic and taunt to the local backpack for testing. Takes effect the next time the inventory loads. These items are never sent to a server." );
 
+// DEV: there's no item server in the SDK to apply charm tools, so attach one to the held weapon directly
+CON_COMMAND( tf_charm_apply, "Attaches a charm to your active weapon until it respawns. Usage: tf_charm_apply <charm item def index>, 0 removes it" )
+{
+	C_TFPlayer *pPlayer = C_TFPlayer::GetLocalTFPlayer();
+	C_TFWeaponBase *pWeapon = pPlayer ? pPlayer->GetActiveTFWeapon() : NULL;
+	if ( !pWeapon )
+	{
+		Msg( "You need to be holding a weapon.\n" );
+		return;
+	}
+
+	static CSchemaAttributeDefHandle pAttrDef_AttachedCharm( "attached charm" );
+	if ( !pAttrDef_AttachedCharm )
+		return;
+
+	int iCharm = args.ArgC() > 1 ? atoi( args[1] ) : 0;
+	CAttributeList *pAttributes = pWeapon->GetAttributeContainer()->GetItem()->GetAttributeList();
+	if ( iCharm > 0 )
+	{
+		pAttributes->SetRuntimeAttributeValue( pAttrDef_AttachedCharm, iCharm );
+	}
+	else
+	{
+		pAttributes->RemoveAttribute( pAttrDef_AttachedCharm );
+	}
+	pWeapon->GetAttributeManager()->OnAttributeValuesChanged();
+}
+
 static void AddFakeBackpackItems( CGCClientSharedObjectCache *pSOCache, uint32 unAccountID )
 {
 	CSharedObjectTypeCache *pTypeCache = pSOCache->CreateTypeCache( CEconItem::k_nTypeID );
@@ -91,10 +119,15 @@ static void AddFakeBackpackItems( CGCClientSharedObjectCache *pSOCache, uint32 u
 	FOR_EACH_MAP( mapItemDefs, i )
 	{
 		const CTFItemDefinition *pDef = dynamic_cast<const CTFItemDefinition *>( mapItemDefs[i] );
-		if ( !pDef || pDef->IsHidden() || pDef->IsBaseItem() || pDef->IsTool() )
+		if ( !pDef || pDef->IsHidden() || pDef->IsBaseItem() )
 			continue;
 
-		if ( !pDef->CanBePlacedInSlot( LOADOUT_POSITION_HEAD ) && !pDef->CanBePlacedInSlot( LOADOUT_POSITION_MISC ) && !pDef->CanBePlacedInSlot( LOADOUT_POSITION_TAUNT ) )
+		// Weapon charms are tools, but we want them too
+		const bool bWeaponCharm = pDef->GetEconTool() && !V_strcmp( pDef->GetEconTool()->GetTypeName(), "weapon_charm" );
+		if ( !bWeaponCharm && pDef->IsTool() )
+			continue;
+
+		if ( !bWeaponCharm && !pDef->CanBePlacedInSlot( LOADOUT_POSITION_HEAD ) && !pDef->CanBePlacedInSlot( LOADOUT_POSITION_MISC ) && !pDef->CanBePlacedInSlot( LOADOUT_POSITION_TAUNT ) )
 			continue;
 
 		// Skip tournament and community medals, there are thousands of them
@@ -102,7 +135,7 @@ static void AddFakeBackpackItems( CGCClientSharedObjectCache *pSOCache, uint32 u
 		if ( pszType && ( !V_stricmp( pszType, "#TF_Wearable_TournamentMedal" ) || !V_stricmp( pszType, "#TF_Wearable_CommunityMedal" ) ) )
 			continue;
 
-		bool bUsable = false;
+		bool bUsable = bWeaponCharm;
 		for ( int iClass = TF_FIRST_NORMAL_CLASS; iClass < TF_LAST_NORMAL_CLASS && !bUsable; ++iClass )
 		{
 			bUsable = pDef->CanBeUsedByClass( iClass );

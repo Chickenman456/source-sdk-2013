@@ -50,6 +50,7 @@
 #include "c_tf_player.h"
 #include "c_baseviewmodel.h"
 #include "tf_viewmodel.h"
+#include "bone_setup.h"
 #include "hud_crosshair.h"
 #include "c_tf_playerresource.h"
 #include "clientmode_tf.h"
@@ -357,6 +358,7 @@ CTFWeaponBase::~CTFWeaponBase()
 #ifdef CLIENT_DLL
 	RemoveWorldmodelStatTrak();
 	RemoveViewmodelStatTrak();
+	RemoveCharmModels();
 #endif
 }
 
@@ -1087,6 +1089,17 @@ void CTFWeaponBase::UpdateExtraWearablesVisibility()
 	{
 		m_worldmodelStatTrakAddon->UpdateVisibility();
 		m_worldmodelStatTrakAddon->CreateShadow();
+	}
+
+	if ( m_viewmodelCharm.Get() )
+	{
+		m_viewmodelCharm->UpdateVisibility();
+	}
+
+	if ( m_worldmodelCharm.Get() )
+	{
+		m_worldmodelCharm->UpdateVisibility();
+		m_worldmodelCharm->CreateShadow();
 	}
 }
 #endif // GAME_DLL
@@ -6792,8 +6805,11 @@ void CTFWeaponBase::UpdateAllViewmodelAddons( void )
 	if ( !pPlayer )
 	{
 		RemoveViewmodelStatTrak();
+		RemoveCharmModels();
 		return;
 	}
+
+	UpdateCharmModels();
 
 	// econ-related addons follow, so bail out if we can't get at the econitemview
 	CEconItemView *pItem = GetAttributeContainer()->GetItem();
@@ -6941,6 +6957,92 @@ void CTFWeaponBase::RemoveWorldmodelStatTrak( void )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Adds the charm from the "attached charm" attribute, placed using this weapon's "charm" visuals
+//-----------------------------------------------------------------------------
+void CTFWeaponBase::UpdateCharmModels( void )
+{
+	int iCharm = 0;
+	CALL_ATTRIB_HOOK_INT( iCharm, attached_charm );
+
+	const CEconItemDefinition *pCharmDef = iCharm > 0 ? GetItemSchema()->GetItemDefinition( iCharm ) : NULL;
+	const char *pszCharmModel = pCharmDef ? pCharmDef->GetBasePlayerDisplayModel() : NULL;
+
+	const CEconItemView *pItem = GetAttributeContainer()->GetItem();
+	const CEconItemDefinition *pItemDef = pItem ? pItem->GetStaticData() : NULL;
+
+	Vector vecOrigin;
+	QAngle angAngles;
+	const char *pszBone = NULL;
+	if ( !pszCharmModel || !pszCharmModel[0] || !pItemDef || !pItemDef->GetCharmPlacement( GetTeamNumber(), vecOrigin, angAngles, &pszBone ) )
+	{
+		RemoveCharmModels();
+		return;
+	}
+
+	// A different charm was applied
+	int nCharmModelIndex = modelinfo->GetModelIndex( pszCharmModel );
+	if ( m_worldmodelCharm.Get() && m_worldmodelCharm->GetModelIndex() != nCharmModelIndex )
+	{
+		RemoveCharmModels();
+	}
+
+	C_BaseAnimating *pViewmodelAttachment = GetViewmodelAttachment();
+	if ( pViewmodelAttachment && !( m_viewmodelCharm.Get() && m_viewmodelCharm->GetMoveParent() ) )
+	{
+		if ( m_viewmodelCharm.Get() )
+		{
+			m_viewmodelCharm->Remove();
+		}
+
+		CTFWeaponCharmModel *pCharm = new CTFWeaponCharmModel;
+		if ( pCharm->InitializeAsClientEntity( pszCharmModel, RENDER_GROUP_VIEW_MODEL_OPAQUE ) )
+		{
+			pCharm->InitCharm( pViewmodelAttachment, this, true, vecOrigin, angAngles, pszBone );
+			m_viewmodelCharm = pCharm;
+		}
+		else
+		{
+			pCharm->Release();
+		}
+	}
+
+	if ( !( m_worldmodelCharm.Get() && m_worldmodelCharm->GetMoveParent() ) )
+	{
+		if ( m_worldmodelCharm.Get() )
+		{
+			m_worldmodelCharm->Remove();
+		}
+
+		CTFWeaponCharmModel *pCharm = new CTFWeaponCharmModel;
+		if ( pCharm->InitializeAsClientEntity( pszCharmModel, RENDER_GROUP_OPAQUE_ENTITY ) )
+		{
+			pCharm->InitCharm( this, this, false, vecOrigin, angAngles, pszBone );
+			m_worldmodelCharm = pCharm;
+		}
+		else
+		{
+			pCharm->Release();
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
+void CTFWeaponBase::RemoveCharmModels( void )
+{
+	if ( m_viewmodelCharm.Get() )
+	{
+		m_viewmodelCharm->Remove();
+		m_viewmodelCharm = NULL;
+	}
+
+	if ( m_worldmodelCharm.Get() )
+	{
+		m_worldmodelCharm->Remove();
+		m_worldmodelCharm = NULL;
+	}
+}
+
+//-----------------------------------------------------------------------------
 const Vector& CTFWeaponBase::GetViewmodelOffset()
 {
 	if ( !m_bInitViewmodelOffset )
@@ -6976,6 +7078,58 @@ void CTFWeaponAttachmentModel::Init( CBaseEntity *pParent, CTFWeaponBase *pAssoc
 	AddEffects( EF_NODRAW );
 
 	m_bIsViewModelAttachment = bIsViewModel;
+}
+
+//-----------------------------------------------------------------------------
+// CTFWeaponCharmModel
+//-----------------------------------------------------------------------------
+void CTFWeaponCharmModel::InitCharm( C_BaseAnimating *pFollow, CTFWeaponBase *pAssociatedWeapon, bool bIsViewModel, const Vector &vecOrigin, const QAngle &angAngles, const char *pszBone )
+{
+	Init( pFollow, pAssociatedWeapon, bIsViewModel );
+	RemoveEffects( EF_BONEMERGE | EF_BONEMERGE_FASTCULL );
+
+	m_hFollow = pFollow;
+	m_iFollowBone = pszBone ? Max( pFollow->LookupBone( pszBone ), 0 ) : 0;
+	AngleMatrix( angAngles, vecOrigin, m_matOffset );
+	m_vecCharmOrigin = pFollow->GetAbsOrigin();
+}
+
+//-----------------------------------------------------------------------------
+bool CTFWeaponCharmModel::GetCharmTransform( matrix3x4_t &matCharm )
+{
+	C_BaseAnimating *pFollow = m_hFollow.Get();
+	if ( !pFollow || !pFollow->GetModelPtr() || !pFollow->SetupBones( NULL, -1, BONE_USED_BY_ANYTHING, gpGlobals->curtime ) )
+		return false;
+
+	matrix3x4_t matRoot;
+	pFollow->GetBoneTransform( m_iFollowBone, matRoot );
+	ConcatTransforms( matRoot, m_matOffset, matCharm );
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+const Vector& CTFWeaponCharmModel::GetRenderOrigin( void )
+{
+	matrix3x4_t matCharm;
+	if ( GetCharmTransform( matCharm ) )
+	{
+		MatrixGetColumn( matCharm, 3, m_vecCharmOrigin );
+	}
+	return m_vecCharmOrigin;
+}
+
+//-----------------------------------------------------------------------------
+void CTFWeaponCharmModel::BuildTransformations( CStudioHdr *pStudioHdr, Vector *pos, Quaternion q[], const matrix3x4_t& cameraTransform, int boneMask, CBoneBitList &boneComputed )
+{
+	// Put the charm's root bone on the placement, the same way bone merging would
+	matrix3x4_t matCharm;
+	if ( GetCharmTransform( matCharm ) )
+	{
+		MatrixCopy( matCharm, GetBoneForWrite( 0 ) );
+		boneComputed.MarkBone( 0 );
+	}
+
+	BaseClass::BuildTransformations( pStudioHdr, pos, q, cameraTransform, boneMask, boneComputed );
 }
 
 //-----------------------------------------------------------------------------

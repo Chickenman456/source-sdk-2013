@@ -492,6 +492,20 @@ public:
 };
 
 //---------------------------------------------------------------------------------------
+class CEconTool_WeaponCharm : public IEconTool
+{
+public:
+	CEconTool_WeaponCharm( const char *pszTypeName, const char *pszUseString, item_capabilities_t unCapabilities )
+		: IEconTool( pszTypeName, pszUseString, NULL, unCapabilities )
+	{
+	}
+
+#ifdef CLIENT_DLL
+	virtual void OnClientApplyTool( CEconItemView *pTool, CEconItemView *pSubject, vgui::Panel *pParent ) const;
+#endif // CLIENT_DLL
+};
+
+//---------------------------------------------------------------------------------------
 class CEconTool_Unusualifier : public CEconTool_Xifier
 {
 public:
