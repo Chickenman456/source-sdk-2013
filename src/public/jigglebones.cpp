@@ -396,6 +396,14 @@ void CJiggleBones::BuildJiggleTransformations( int boneIndex, float currenttime,
 			}
 		}
 
+		// A tip that ends up behind its bone, such as after a sudden flip, has no sideways error
+		// for the springs to correct, so they would hold it there. Reset it instead.
+		if ( DotProduct( data->tipPos - goalBasePosition, goalForward ) < 0.0f )
+		{
+			data->tipPos = goalTip;
+			data->tipVel = vec3_origin;
+		}
+
 		// needed for matrix assembly below
 		Vector forward = data->tipPos - goalBasePosition;
 		forward.NormalizeInPlace();

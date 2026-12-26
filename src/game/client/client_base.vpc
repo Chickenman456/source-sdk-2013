@@ -218,6 +218,7 @@ $Project
 		$File	"beamdraw.cpp"
 		$File	"$SRCDIR\game\shared\beam_shared.cpp"
 		$File	"$SRCDIR\public\bone_accessor.cpp"
+		$File	"$SRCDIR\public\jigglebones.cpp"
 		$File	"bone_merge_cache.cpp"
 		$File	"c_ai_basehumanoid.cpp"
 		$File	"c_ai_basenpc.cpp"
@@ -530,6 +531,7 @@ $Project
 		// Files not using precompiled header cbase.h
 
 		$File	"$SRCDIR\public\bone_setup.cpp"						\
+				"$SRCDIR\public\jigglebones.cpp"						\
 				"$SRCDIR\public\posedebugger.cpp"					\
 				"$SRCDIR\public\client_class.cpp"					\
 				"$SRCDIR\common\compiledcaptionswap.cpp"			\
