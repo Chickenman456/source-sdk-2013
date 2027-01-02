@@ -3837,11 +3837,18 @@ bool CItemModelPanelToolTip::ValidatePosition( CItemModelPanel *pItemPanel, int 
 		}
 	}
 
+	// Our parent can be taller than the panel it's in, so don't count the part that's cut off
+	int iParentTall = m_pParentPanel->GetTall();
+	if ( m_pParentPanel->GetParent() )
+	{
+		iParentTall = MIN( iParentTall, m_pParentPanel->GetParent()->GetTall() - m_pParentPanel->GetYPos() );
+	}
+
 	if ( *iYPos < 0 )
 	{
 		*iYPos = 0;
 	}
-	else if ( (*iYPos + m_pMouseOverItemPanel->GetTall() + YRES(32)) > m_pParentPanel->GetTall() )
+	else if ( (*iYPos + m_pMouseOverItemPanel->GetTall() + YRES(32)) > iParentTall )
 	{
 		// Move it up above our item
 		int iYPosNew = iItemY - m_pMouseOverItemPanel->GetTall() - YRES(4);
